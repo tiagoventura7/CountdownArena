@@ -67,10 +67,6 @@ Alterar a duração enquanto a contagem corre ajusta o tempo que falta (ex.: de 
 
 Até 3 mensagens (*Message 1..3*) que aparecem sozinhas a um tempo definido (*Message N At*, ex.: `1:00`, `0:30`), com fade, durante *Message Time* segundos. Em modo cronómetro, o tempo é o decorrido.
 
-## Diferenças em relação ao VJLAB Countdown
-
-Este plugin foi escrito de raiz e cobre as mesmas funções. Não tem o painel web com miniaturas e linha temporal: tudo se controla pelos parâmetros normais do Resolume (que também se podem guardar em presets e mapear por MIDI/OSC). As fontes escrevem-se pelo nome em vez de se escolherem numa lista.
-
 ## Registo de diagnóstico
 
 Fontes encontradas, logótipos carregados e erros ficam em
