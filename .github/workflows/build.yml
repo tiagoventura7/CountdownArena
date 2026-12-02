@@ -1,0 +1,120 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Create a release with this tag (e.g. v1.0.0). Tags with '-' become pre-releases."
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure
+        run: cmake -S . -B build -A x64
+
+      - name: Build
+        run: cmake --build build --config Release
+
+      - name: Package
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p pkg
+          cp build/Release/CountdownArena.dll pkg/
+          cp README.md pkg/LEIA-ME.md
+          cp THIRD_PARTY_NOTICES.md pkg/
+          cd pkg && 7z a -tzip ../CountdownArena-Windows.zip . > /dev/null
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CountdownArena-Windows
+          path: CountdownArena-Windows.zip
+
+  macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure (universal arm64 + x86_64, macOS 10.15+)
+        run: cmake -S . -B build -G Xcode -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64" -DCDA_BUILD_TESTS=ON
+
+      - name: Build
+        run: cmake --build build --config Release
+
+      - name: Sign (ad-hoc)
+        run: |
+          set -euo pipefail
+          B=build/Release/CountdownArena.bundle
+          codesign --force --sign - "$B"
+          codesign --verify --deep --strict "$B" && echo "signature OK"
+          lipo -info "$B/Contents/MacOS/CountdownArena"
+
+      - name: Tests
+        run: |
+          set -euo pipefail
+          build/Release/timer_tests
+          cd tests && CDA_FRAME_DT=0.0333333 ../build/Release/test_host \
+            ../build/Release/CountdownArena.bundle/Contents/MacOS/CountdownArena 640 360 smoke.txt
+          cat ~/Library/Logs/CountdownArena.log
+
+      - name: Package
+        run: |
+          set -euo pipefail
+          mkdir -p pkg && cp -R build/Release/CountdownArena.bundle pkg/ && cp README.md pkg/LEIA-ME.md && cp THIRD_PARTY_NOTICES.md pkg/
+          ditto -c -k --keepParent pkg CountdownArena-macOS.zip
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CountdownArena-macOS
+          path: CountdownArena-macOS.zip
+
+  linux-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install
+        run: sudo apt-get update && sudo apt-get install -y libglew-dev libegl-dev libgl-dev mesa-utils libegl-mesa0 fonts-dejavu-core
+      - name: Build
+        run: cmake -S . -B build -DCDA_BUILD_TESTS=ON -DCMAKE_BUILD_TYPE=Release && cmake --build build -j4
+      - name: Tests
+        run: |
+          set -euo pipefail
+          build/timer_tests
+          cd tests && CDA_FRAME_DT=0.0333333 EGL_PLATFORM=surfaceless ../build/test_host ../build/CountdownArena.so 640 360 smoke.txt
+          cat /tmp/CountdownArena.log
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v') || inputs.release_tag != ''
+    needs: [windows, macos, linux-tests]
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Create release (tags with "-" become pre-releases)
+        run: |
+          set -euo pipefail
+          tag="${{ inputs.release_tag }}"
+          if [ -z "$tag" ]; then tag="${GITHUB_REF_NAME}"; fi
+          flags=""
+          if [[ "$tag" == *-* ]]; then flags="--prerelease"; fi
+          gh release create "$tag" dist/*.zip --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "Countdown Arena ${tag#v}" --generate-notes $flags

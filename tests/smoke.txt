@@ -1,0 +1,52 @@
+# Offscreen smoke test: every scene, the last seconds, zero, overtime, clock, transparent.
+# Parameter indices follow the Param enum in src/CountdownArena.h.
+params
+text 37 COMEÇA EM
+text 38 Teste
+set 10 0
+set 11 14
+run 1.2
+shot smoke_scene00.ppm
+set 17 1
+run 0.5
+set 17 2
+run 0.5
+set 17 3
+run 0.5
+set 17 4
+run 0.5
+set 17 5
+run 0.5
+set 17 6
+run 0.5
+set 17 7
+run 0.5
+set 17 8
+run 0.5
+set 17 9
+run 0.5
+set 17 10
+run 0.5
+set 17 11
+run 0.5
+shot smoke_scene11.ppm
+set 17 0
+set 4 1
+run 0.1
+set 4 0
+run 15.5
+shot smoke_zero.ppm
+set 1 1
+run 0.1
+set 1 0
+set 48 2
+run 17
+shot smoke_overtime.ppm
+set 8 3
+set 24 2
+run 0.5
+shot smoke_clock.ppm
+set 5 1
+run 0.1
+set 5 0
+run 0.5
