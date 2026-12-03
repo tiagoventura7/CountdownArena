@@ -193,11 +193,12 @@ void Timer::SetDuration( double s )
 	if( mode != MODE_COUNTDOWN )
 		return;
 	if( !started )
-		value = previous = duration;
+		value = previous = span = duration;
 	else if( value > 0 )// running: the remaining time follows the change
 	{
 		value    = std::max( 0.0, value + delta );
 		previous = value;
+		span     = std::max( 1.0, span + delta );
 	}
 }
 
@@ -218,14 +219,15 @@ void Timer::Restart()
 	switch( mode )
 	{
 	case MODE_COUNTDOWN:
-		value = previous = duration;
+		value = previous = span = duration;
 		break;
 	case MODE_TO_TIME:
+		span            = 0;
 		needTargetParse = true;
 		targetOffset    = 0;
 		break;
 	default:
-		value = previous = 0;
+		value = previous = span = 0;
 		break;
 	}
 }
@@ -244,12 +246,14 @@ void Timer::AddSeconds( double s )
 	{
 	case MODE_COUNTDOWN:
 		value += s;
+		span = std::max( 1.0, span + s );
 		if( !started )
 			duration = std::max( 0.0, duration + s );
 		break;
 	case MODE_TO_TIME:
 		targetOffset += s;
 		value += s;
+		span = std::max( 1.0, span + s );
 		break;
 	case MODE_STOPWATCH:
 		value = std::max( 0.0, value + s );
@@ -298,7 +302,7 @@ void Timer::Update( double dt, double nowEpoch, float bpm, float barPhase, bool 
 			targetEpoch     = ParseTargetTime( targetText, nowEpoch );
 			needTargetParse = false;
 			if( targetEpoch > 0 )
-				previous = value = targetEpoch + targetOffset - nowEpoch;
+				previous = value = span = targetEpoch + targetOffset - nowEpoch;
 		}
 		started = running = true;
 		if( targetEpoch <= 0 )

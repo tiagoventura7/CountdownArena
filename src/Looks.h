@@ -61,10 +61,15 @@ enum Background
 	BG_LIGHTS,
 	BG_CHAMPAGNE,
 	BG_DISCO,
+	BG_KEYNOTE,
+	BG_CIRCUIT,
+	BG_MESH,
+	BG_GEO,
+	BG_LIGHT,
 	BG_COUNT
 };
 static const char* kBackgroundNames[ BG_COUNT ] = { "Solid", "Brick wall", "Flap board", "Stars", "Synthwave", "Aurora", "Light rays",
-	                                                "Bokeh", "Plasma", "Tunnel", "Liquid waves", "LED panel", "Soft gradient" , "Snowy night", "Fireworks", "Christmas lights", "Champagne", "Disco"};
+	                                                "Bokeh", "Plasma", "Tunnel", "Liquid waves", "LED panel", "Soft gradient" , "Snowy night", "Fireworks", "Christmas lights", "Champagne", "Disco", "Keynote", "Circuit", "Gradient mesh", "Geometric", "Clean light"};
 
 /// A palette: A = main number colour, B = second colour (gradients), C = accent/glow, D = background tint.
 struct Palette
@@ -97,6 +102,11 @@ static const Palette kPalettes[] = {
 	{ "New Year Gold", { 1.0f, 0.88f, 0.55f }, { 0.85f, 0.88f, 0.95f }, { 1.0f, 0.75f, 0.3f }, { 0.01f, 0.02f, 0.07f } },
 	{ "Champagne", { 1.0f, 0.92f, 0.72f }, { 0.8f, 0.6f, 0.3f }, { 1.0f, 0.85f, 0.55f }, { 0.08f, 0.05f, 0.02f } },
 	{ "Disco", { 1.0f, 0.45f, 0.95f }, { 0.35f, 0.9f, 1.0f }, { 1.0f, 0.85f, 0.2f }, { 0.03f, 0.01f, 0.06f } },
+	{ "Corporate Blue", { 0.97f, 0.98f, 1.0f }, { 0.55f, 0.72f, 1.0f }, { 0.04f, 0.52f, 1.0f }, { 0.02f, 0.05f, 0.12f } },
+	{ "Brand Purple", { 1.0f, 1.0f, 1.0f }, { 0.78f, 0.72f, 1.0f }, { 0.49f, 0.3f, 1.0f }, { 0.07f, 0.04f, 0.18f } },
+	{ "Daylight", { 0.06f, 0.12f, 0.26f }, { 0.12f, 0.33f, 0.75f }, { 0.0f, 0.45f, 1.0f }, { 0.93f, 0.95f, 0.97f } },
+	{ "Teal", { 0.96f, 1.0f, 1.0f }, { 0.37f, 0.92f, 0.83f }, { 0.08f, 0.72f, 0.65f }, { 0.015f, 0.07f, 0.09f } },
+	{ "Graphite", { 0.96f, 0.96f, 0.96f }, { 0.6f, 0.62f, 0.66f }, { 1.0f, 0.48f, 0.1f }, { 0.07f, 0.08f, 0.09f } },
 };
 static const int kPaletteCount = (int)( sizeof( kPalettes ) / sizeof( kPalettes[ 0 ] ) );
 
@@ -113,6 +123,14 @@ struct Scene
 	std::vector< std::string > textFonts;
 	int zeroFx           = 1;      // used when "Zero Effect" is "Scene" (1 = light burst)
 	const char* zeroText = nullptr;// used when "Zero Text" is left at the default "AGORA!"
+	int progress         = 0;      // 0 none, 1 ring, 2 bar (used when "Progress" is "Scene")
+};
+
+enum ProgressMode
+{
+	PROG_NONE = 0,
+	PROG_RING,
+	PROG_BAR
 };
 
 // Zero effects (values of the "Zero Effect" parameter)
@@ -186,6 +204,25 @@ static const Scene kScenes[] = {
 	{ "Disco", BG_DISCO, STYLE_NEON, TR_ROLL, 22, 1.4f,
 	  { "Arial Black", "Futura Bold", "Impact", "DejaVu Sans Bold" },
 	  { "Arial Black", "Futura", "Arial" }, FX_CONFETTI, nullptr },
+	// --- corporate ---
+	{ "Keynote", BG_KEYNOTE, STYLE_SOLID, TR_FADE, 23, 0.25f,
+	  { "Segoe UI Light", "SF Pro Display Light", "Helvetica Neue Light", "Avenir Next", "Arial", "DejaVu Sans" },
+	  { "Segoe UI", "SF Pro Display", "Helvetica Neue", "Arial" }, FX_FLASH, "BEM-VINDOS", PROG_NONE },
+	{ "Progress ring", BG_KEYNOTE, STYLE_SOLID, TR_ROLL, 23, 0.35f,
+	  { "Segoe UI Semibold", "SF Pro Display Semibold", "Helvetica Neue Medium", "Avenir Next Demi Bold", "Arial", "DejaVu Sans" },
+	  { "Segoe UI", "SF Pro Display", "Helvetica Neue", "Arial" }, FX_TRANSFORM, nullptr, PROG_RING },
+	{ "Tech launch", BG_CIRCUIT, STYLE_SOLID, TR_ZOOM, 26, 0.9f,
+	  { "Bahnschrift SemiBold", "Bahnschrift", "DIN Alternate Bold", "Eurostile", "Helvetica Neue Medium", "DejaVu Sans Bold" },
+	  { "Bahnschrift", "DIN Alternate", "Helvetica Neue", "Arial" }, FX_BURST, nullptr, PROG_BAR },
+	{ "Gradient flow", BG_MESH, STYLE_SOLID, TR_ROLL, 24, 0.3f,
+	  { "Segoe UI Semibold", "Avenir Next Demi Bold", "Helvetica Neue Medium", "Arial", "DejaVu Sans Bold" },
+	  { "Segoe UI", "Avenir Next", "Helvetica Neue", "Arial" }, FX_CONFETTI, nullptr, PROG_NONE },
+	{ "Clean light", BG_LIGHT, STYLE_SOLID, TR_FADE, 25, 0.0f,
+	  { "Segoe UI Semibold", "SF Pro Display Semibold", "Helvetica Neue Medium", "Avenir Next Demi Bold", "Arial", "DejaVu Sans Bold" },
+	  { "Segoe UI", "SF Pro Display", "Helvetica Neue", "Arial" }, FX_TRANSFORM, "BEM-VINDOS", PROG_BAR },
+	{ "Geometric", BG_GEO, STYLE_SOLID, TR_FLIP, 27, 0.4f,
+	  { "Bahnschrift", "Futura Medium", "Futura", "Century Gothic", "Avenir Next", "Arial" },
+	  { "Bahnschrift", "Futura", "Century Gothic", "Arial" }, FX_TRANSFORM, nullptr, PROG_NONE },
 };
 static const int kSceneCount = (int)( sizeof( kScenes ) / sizeof( kScenes[ 0 ] ) );
 

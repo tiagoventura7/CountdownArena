@@ -339,6 +339,10 @@ uniform int uLed;
 uniform int uZeroFx;   // 0 none, 1 burst, 2 flash, 3 transform, 4 confetti
 uniform float uZeroT;  // seconds since zero (< 0: not yet)
 uniform vec2 uCenter;  // numbers centre (uv)
+uniform int uProg;     // 0 none, 1 ring, 2 bar
+uniform float uProgress, uProgAlpha, uProgR, uProgT;
+uniform vec2 uProgC;   // ring centre (px)
+uniform vec4 uBar;     // bar centre x, y, width, height (px)
 in vec2 vUV;
 out vec4 fragColor;
 
@@ -695,6 +699,82 @@ vec3 background( vec2 uv )
 		}
 		return c * ( 0.6 + 0.4 * vig );
 	}
+	if( uBg == 18 )// keynote: deep radial gradient with a slow light sweep
+	{
+		float r = length( p * vec2( 0.75, 1.0 ) );
+		c = mix( uColD * 2.2 + uColB * 0.03, uColD * 0.35, smoothstep( 0.0, 1.1, r ) );
+		float sweep = p.x * 0.55 + p.y - ( fract( t * 0.035 ) * 4.0 - 2.0 );
+		c += uColB * exp( -sweep * sweep * 5.0 ) * 0.045;
+		c += uColC * exp( -length( ( uv - vec2( 0.5, 1.05 ) ) * vec2( aspect * 0.6, 1.5 ) ) * 2.5 ) * 0.08;
+		c += ( hash( uv * uRes + fract( uClock ) ) - 0.5 ) * 0.008;
+		return c;
+	}
+	if( uBg == 19 )// circuit: grid with travelling data pulses and blinking nodes
+	{
+		c = uColD * ( 0.6 + 0.6 * vig );
+		float sc = 9.0;
+		vec2 g = vec2( uv.x * aspect, uv.y ) * sc;
+		vec2 id = floor( g ), f = fract( g );
+		float px = sc / uRes.y;
+		float lx = smoothstep( px * 1.5, 0.0, abs( f.y ) ) * step( 0.5, hash( vec2( id.y, 3.0 ) ) );// horizontal traces
+		float ly = smoothstep( px * 1.5, 0.0, abs( f.x ) ) * step( 0.6, hash( vec2( id.x, 7.0 ) ) );// vertical traces
+		c += uColC * ( lx + ly ) * 0.09;
+		float sp = 0.12 + 0.2 * hash( vec2( id.y, 1.0 ) );
+		float head = fract( t * sp + hash( vec2( id.y, 9.0 ) ) ) * ( aspect * sc + 4.0 ) - 2.0;
+		float dx = g.x - head;
+		c += uColC * lx * exp( -max( -dx, 0.0 ) * 1.2 ) * step( dx, 0.0 ) * 0.9;
+		float spv = 0.1 + 0.2 * hash( vec2( id.x, 2.0 ) );
+		float headv = fract( t * spv + hash( vec2( id.x, 5.0 ) ) ) * ( sc + 4.0 ) - 2.0;
+		float dy = g.y - headv;
+		c += uColB * ly * exp( -max( -dy, 0.0 ) * 1.2 ) * step( dy, 0.0 ) * 0.7;
+		float node = smoothstep( 0.09, 0.05, length( f - 0.0 ) ) + smoothstep( 0.09, 0.05, length( f - vec2( 1.0, 0.0 ) ) );
+		c += uColC * node * step( 0.7, hash( id ) ) * ( 0.25 + 0.35 * step( 0.5, sin( uClock * 2.0 + hash( id + 1.0 ) * 30.0 ) ) );
+		return c;
+	}
+	if( uBg == 20 )// gradient mesh: soft brand-colour blobs drifting
+	{
+		vec2 q1 = vec2( sin( t * 0.11 ) * 0.7, cos( t * 0.09 ) * 0.4 );
+		vec2 q2 = vec2( cos( t * 0.07 + 1.0 ) * 0.8, sin( t * 0.12 + 2.0 ) * 0.45 );
+		vec2 q3 = vec2( sin( t * 0.05 + 4.0 ) * 0.6, cos( t * 0.08 + 3.0 ) * 0.5 );
+		float w1 = 1.0 / ( 0.05 + dot( p - q1, p - q1 ) );
+		float w2 = 1.0 / ( 0.05 + dot( p - q2, p - q2 ) );
+		float w3 = 1.0 / ( 0.05 + dot( p - q3, p - q3 ) );
+		float w0 = 1.6;
+		c = ( uColD * w0 + uColC * 0.75 * w1 + uColB * 0.45 * w2 + mix( uColC, uColD, 0.5 ) * w3 ) / ( w0 + w1 + w2 + w3 );
+		c *= 0.8;
+		c += ( hash( uv * uRes + fract( uClock ) ) - 0.5 ) * 0.012;
+		return c;
+	}
+	if( uBg == 21 )// geometric: slowly rotating outlined polygons
+	{
+		c = mix( uColD * 1.6, uColD * 0.6, smoothstep( 0.0, 1.2, length( p ) ) );
+		for( int i = 0; i < 7; ++i )
+		{
+			float fi = float( i );
+			vec2 ctr = vec2( ( hash1( fi * 3.1 ) - 0.5 ) * aspect * 1.1, ( hash1( fi + 1.7 ) - 0.5 ) * 1.1 );
+			ctr += vec2( sin( t * 0.05 + fi ), cos( t * 0.04 + fi * 2.0 ) ) * 0.05;
+			float ang = t * ( 0.03 + 0.04 * hash1( fi + 4.0 ) ) * ( mod( fi, 2.0 ) * 2.0 - 1.0 ) + fi;
+			vec2 q = p - ctr;
+			q = mat2( cos( ang ), -sin( ang ), sin( ang ), cos( ang ) ) * q;
+			float nside = i % 2 == 0 ? 3.0 : 6.0;
+			float a = atan( q.y, q.x );
+			float seg = 2.0 * PI / nside;
+			float d = cos( floor( 0.5 + a / seg ) * seg - a ) * length( q );
+			float rad = 0.12 + 0.25 * hash1( fi + 8.0 );
+			float edge = smoothstep( 0.004, 0.0, abs( d - rad ) );
+			c += uColC * edge * 0.22 + uColB * step( d, rad ) * 0.015;
+		}
+		return c;
+	}
+	if( uBg == 22 )// clean light
+	{
+		c = mix( uColD, vec3( 1.0 ), smoothstep( -0.6, 0.8, p.y - p.x * 0.2 ) * 0.5 );
+		vec2 a1 = vec2( sin( t * 0.07 ) * 0.6 + 0.4, cos( t * 0.05 ) * 0.3 - 0.2 );
+		c -= ( vec3( 1.0 ) - uColB ) * exp( -length( p - a1 ) * 2.5 ) * 0.05;
+		float stripe = smoothstep( 0.0015, 0.0, abs( fract( ( p.x + p.y ) * 3.0 + t * 0.02 ) - 0.5 ) - 0.497 );
+		c -= stripe * 0.008;
+		return c;
+	}
 	// 12 soft gradient blobs
 	vec2 a1 = vec2( sin( t * 0.13 ), cos( t * 0.11 ) ) * 0.5;
 	vec2 a2 = vec2( cos( t * 0.09 + 2.0 ), sin( t * 0.12 + 1.0 ) ) * 0.6;
@@ -811,12 +891,52 @@ void main()
 		}
 	}
 
-	vec3 col = bg * ( 1.0 - txt.a ) + txt.rgb + glow + fx;
+	// progress ring / bar (premultiplied layer between background and text)
+	vec4 pl = vec4( 0.0 );
+	if( uProg != 0 )
+	{
+		vec2 px = uv * uRes;
+		vec3 fillC = mix( uColC, uColA, 0.15 );
+		vec3 trackC = mix( uColA, uColD, 0.75 );
+		float aa = 1.0;
+		if( uProg == 1 )
+		{
+			vec2 d = px - uProgC;
+			float r = length( d );
+			float band = 1.0 - smoothstep( uProgT * 0.5 - aa, uProgT * 0.5 + aa, abs( r - uProgR ) );
+			float ang = atan( d.x, d.y );// 0 at the top, clockwise
+			float f = fract( ang / ( 2.0 * PI ) + 1.0 );
+			float on = smoothstep( uProgress + 0.0015, uProgress - 0.0015, f );
+			vec2 hp = uProgC + vec2( sin( uProgress * 2.0 * PI ), cos( uProgress * 2.0 * PI ) ) * uProgR;
+			float head = 1.0 - smoothstep( uProgT * 0.5 - aa, uProgT * 0.5 + aa, length( px - hp ) );
+			vec3 cc = mix( trackC, fillC, on );
+			float a2 = band * mix( 0.35, 1.0, on );
+			pl = vec4( cc * a2, a2 );
+			pl = mix( pl, vec4( fillC, 1.0 ), head * step( 0.001, uProgress ) );
+			pl.rgb += fillC * exp( -abs( r - uProgR ) / ( uProgT * 1.2 ) ) * 0.35 * on * uGlow;
+		}
+		else
+		{
+			vec2 d = abs( px - uBar.xy ) - uBar.zw * 0.5;
+			float rr = uBar.w * 0.5;
+			float sd = length( max( d + rr, 0.0 ) ) - rr + min( max( d.x + rr, d.y + rr ), 0.0 );
+			float inside = 1.0 - smoothstep( -aa, aa, sd );
+			float fx0 = ( px.x - ( uBar.x - uBar.z * 0.5 ) ) / uBar.z;
+			float on = step( fx0, uProgress );
+			vec3 cc = mix( trackC, fillC, on );
+			float a2 = inside * mix( 0.35, 1.0, on );
+			pl = vec4( cc * a2, a2 );
+		}
+		pl *= uProgAlpha;
+	}
+
+	vec3 under = bg * ( 1.0 - pl.a ) + pl.rgb;
+	vec3 col = under * ( 1.0 - txt.a ) + txt.rgb + glow + fx;
 	float a = 1.0;
 	if( uBg < 0 )
 	{
 		vec3 extra = glow + fx;
-		a = clamp( max( txt.a, max( extra.r, max( extra.g, extra.b ) ) ), 0.0, 1.0 );
+		a = clamp( max( max( txt.a, pl.a ), max( extra.r, max( extra.g, extra.b ) ) ), 0.0, 1.0 );
 		col = min( col, vec3( a ) );
 	}
 	fragColor = vec4( col, a ) * uFade;

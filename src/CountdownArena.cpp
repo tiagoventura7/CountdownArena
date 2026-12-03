@@ -17,7 +17,7 @@ static CFFGLPluginInfo PluginInfo(
 	2,                                                 // API major version number
 	1,                                                 // API minor version number
 	1,                                                 // Plugin major version number
-	1,                                                 // Plugin minor version number
+	2,                                                 // Plugin minor version number
 	FF_SOURCE,                                         // Plugin type
 	"Animated countdown / clock with scenes and zero effects",// Plugin description
 	"Countdown Arena by Tiago Ventura"                 // About
@@ -239,6 +239,8 @@ CountdownArena::CountdownArena()
 	text( P_MSG3_AT, "Message 3 At", "0:15", gMsg );
 	range( P_MSG_DURATION, "Message Time", 6, 1, 60, gMsg, true );
 
+	option( P_PROGRESS, "Progress", { "Scene", "None", "Ring", "Bar" }, 0, gLook );
+
 	rng = (unsigned int)( NowEpoch() * 1000.0 );
 	Log( "Countdown Arena %s instance created", CDA_VERSION );
 }
@@ -346,6 +348,12 @@ char* CountdownArena::GetParameterDisplay( unsigned int index )
 	case P_AFTER_ZERO: std::snprintf( buf, sizeof( buf ), "%s", kAfterZeroNames[ std::clamp( (int)std::lround( values[ index ] ), 0, AFTER_COUNT - 1 ) ] ); break;
 	case P_ZERO_FX: std::snprintf( buf, sizeof( buf ), "%s", kZeroFxNames[ std::clamp( (int)std::lround( values[ index ] ), 0, FX_COUNT - 1 ) ] ); break;
 	case P_ZERO_SHOW: std::snprintf( buf, sizeof( buf ), "%s", kZeroShowNames[ std::clamp( (int)std::lround( values[ index ] ), 0, 3 ) ] ); break;
+	case P_PROGRESS:
+	{
+		static const char* n[] = { "Scene", "None", "Ring", "Bar" };
+		std::snprintf( buf, sizeof( buf ), "%s", n[ std::clamp( (int)std::lround( values[ index ] ), 0, 3 ) ] );
+		break;
+	}
 	case P_SCENE: std::snprintf( buf, sizeof( buf ), "%s", CurrentScene().name ); break;
 	case P_PALETTE:
 	{
@@ -1034,9 +1042,25 @@ FFResult CountdownArena::ProcessOpenGL( ProcessOpenGLStruct* pGL )
 	std::vector< float > dummy, vNum, vLabel, vZero, vLogo;
 	float widthEm = 0;
 	LayoutNumbers( dummy, numberFont, 1, 0, 0, Xform(), 1, 0, 0, cards, now, true, &widthEm );
+
+	// progress ring / bar
+	int progMode = (int)std::lround( values[ P_PROGRESS ] );
+	progMode     = progMode <= 0 ? CurrentScene().progress : std::clamp( progMode - 1, 0, 2 );
+	float progress = 1.0f;
+	if( mode == MODE_CLOCK )
+		progress = (float)( std::fmod( value, 60.0 ) / 60.0 );// seconds of the minute
+	else if( mode == MODE_STOPWATCH )
+		progress = (float)( std::fmod( value, 60.0 ) / 60.0 );
+	else if( T.Span() > 0 )
+		progress = Clamp01( (float)( std::max( value, 0.0 ) / T.Span() ) );
+	const float ringR = std::min( std::max( values[ P_SIZE ] * H * 1.05f, 0.12f * H ), 0.46f * std::min( W, H ) );
+
 	float emTarget = values[ P_SIZE ] * H / blockEm;
-	if( widthEm > 0 && widthEm * emTarget > 0.94f * W )
-		emTarget = 0.94f * W / widthEm;
+	float maxTextW = progMode == PROG_RING ? 2.0f * ringR * 0.74f : 0.94f * W;
+	if( progMode == PROG_RING )
+		emTarget = std::min( emTarget, ringR * 0.62f / blockEm );
+	if( widthEm > 0 && widthEm * emTarget > maxTextW )
+		emTarget = maxTextW / widthEm;
 	if( emSmooth <= 0 || dt <= 0 || std::fabs( emTarget - emSmooth ) > emSmooth * 0.6f )
 		emSmooth = emTarget;
 	else
@@ -1047,7 +1071,7 @@ FFResult CountdownArena::ProcessOpenGL( ProcessOpenGLStruct* pGL )
 	Xform xf;
 	xf.cx = cx, xf.cy = cy;
 	{
-		float maxScale = widthEm > 0 ? 0.985f * W / ( widthEm * em ) : 2.0f;
+		float maxScale = widthEm > 0 ? ( progMode == PROG_RING ? 2.0f * ringR * 0.8f : 0.985f * W ) / ( widthEm * em ) : 2.0f;
 		float s        = 1.0f + 0.22f * last10 + 0.05f * edgePulse + 0.03f * pulse;
 		xf.scale       = std::min( s, std::max( 1.0f, maxScale ) );
 		float amp      = values[ P_SHAKE ] * last10 * em * 0.035f;
@@ -1082,8 +1106,9 @@ FFResult CountdownArena::ProcessOpenGL( ProcessOpenGLStruct* pGL )
 	const float labelAlpha = ( showZero ? 1.0f - zeroAlpha : 1.0f ) * ( overtime ? 0.6f : 1.0f );
 	Xform none;
 	auto fitEm = [ & ]( FontAtlas& f, const std::string& s, float e ) {
-		float w = LayoutText( dummy, f, s, 1, 0, 0, none, 0 );
-		return w > 0 && w * e > 0.94f * W ? 0.94f * W / w : e;
+		float w    = LayoutText( dummy, f, s, 1, 0, 0, none, 0 );
+		float maxW = progMode == PROG_RING ? std::min( 0.94f * W, 2.0f * ringR * 0.8f ) : 0.94f * W;
+		return w > 0 && w * e > maxW ? maxW / w : e;
 	};
 	{
 		std::string above = ExpandYear( Str( P_LABEL_ABOVE ), year );
@@ -1239,6 +1264,21 @@ FFResult CountdownArena::ProcessOpenGL( ProcessOpenGLStruct* pGL )
 	u1f( "uLedPx", std::max( 3.0f, em * 0.045f ) );
 	u1i( "uLed", style == STYLE_LED ? 1 : 0 );
 	u1i( "uZeroFx", zeroFx );
+	{
+		bool showProg = progMode != PROG_NONE && !showZero && fade > 0 && numbersAlpha > 0.01f;
+		u1i( "uProg", showProg ? progMode : 0 );
+		u1f( "uProgress", progress );
+		u1f( "uProgAlpha", numbersAlpha );
+		glUniform2f( glGetUniformLocation( progComp, "uProgC" ), cx, cy );
+		u1f( "uProgR", ringR );
+		u1f( "uProgT", std::max( 3.0f, ringR * 0.045f ) );
+		float barW = std::clamp( widthEm * em * 1.05f, 0.3f * W, 0.85f * W );
+		float barH = std::max( 4.0f, blockEm * em * 0.06f );
+		float barY = numBottom - blockEm * em * 0.16f - barH * 0.5f;
+		if( !ExpandYear( Str( P_LABEL_BELOW ), year ).empty() || msgAlpha > 0 )
+			barY -= labelEm * 1.45f;
+		glUniform4f( glGetUniformLocation( progComp, "uBar" ), cx, std::max( barY, barH * 2.0f ), barW, barH );
+	}
 	u1f( "uZeroT", (float)( zt >= 0 && zt < 30 ? zt : -1.0 ) );
 	glActiveTexture( GL_TEXTURE0 );
 	glBindTexture( GL_TEXTURE_2D, textRT.tex );

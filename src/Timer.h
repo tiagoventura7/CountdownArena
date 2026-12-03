@@ -70,6 +70,9 @@ public:
 	double PreviousValue() const { return previous; }
 	double Rate() const { return rate; }
 	double Duration() const { return duration; }
+	/// Total length of the current count (for progress bars): the duration, or for "to time" the
+	/// time that was left when the target was set. 0 when not applicable.
+	double Span() const { return span; }
 	bool TargetValid() const { return targetEpoch > 0; }
 
 private:
@@ -78,6 +81,7 @@ private:
 	double value      = 300.0;
 	double previous   = 300.0;
 	double rate       = 1.0;
+	double span       = 300.0;
 	bool running      = false;
 	bool started      = false;
 	bool autoStart    = true;

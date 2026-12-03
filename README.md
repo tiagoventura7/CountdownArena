@@ -37,17 +37,25 @@ Alterar a duração enquanto a contagem corre ajusta o tempo que falta (ex.: de 
 
 ## Visual
 
-- **18 cenas**: Neon, Pink neon, Split-flap (painel de aeroporto), Liquid metal, Particles, Minimal, Synthwave, Cinema, Aurora, LED board, Gold gala, Party e as festivas:
+- **24 cenas**: Neon, Pink neon, Split-flap (painel de aeroporto), Liquid metal, Particles, Minimal, Synthwave, Cinema, Aurora, LED board, Gold gala, Party e as festivas:
   - **Christmas** — luzes de Natal a cintilar, números dourados/vermelhos, confettis e `FELIZ NATAL!` no zero
   - **Candy cane** — números às riscas de bengala de Natal, noite com neve a cair
   - **Snowy night** — números de vidro sobre colinas com neve, pinheiros e lua
   - **New Year** — fogo de artifício sobre a cidade, cartões a virar, `FELIZ {ano}!` e fogo de artifício no zero
   - **Champagne** — bolhas de champanhe a subir, `FELIZ ANO NOVO!`
   - **Disco** — reflexos de bola de espelhos e feixes de luz
-- **23 paletas** (incluindo Christmas, Snow, New Year Gold, Champagne, Disco) + **Custom** (cor própria em *Custom Color*).
+  e as corporate:
+  - **Keynote** — gradiente escuro com um varrimento de luz lento, números finos, `BEM-VINDOS` no zero
+  - **Progress ring** — anel de progresso à volta dos números que se vai esvaziando até ao zero
+  - **Tech launch** — grelha de circuito com impulsos de dados, barra de progresso
+  - **Gradient flow** — gradiente de cores da marca em movimento (troca a paleta ou usa *Custom* com a cor da marca)
+  - **Clean light** — fundo claro com números escuros, para eventos com identidade clara; barra de progresso
+  - **Geometric** — formas geométricas a rodar devagar, cartões a virar
+- **28 paletas** (incluindo Christmas, Snow, New Year Gold, Champagne, Disco, Corporate Blue, Brand Purple, Daylight, Teal, Graphite) + **Custom** (cor própria em *Custom Color*).
 - **Transições entre números**: cintilação de néon, fluxo de metal, partículas que se desfazem e recompõem, virar de cartões (split-flap), rolar, zoom, fade, corte.
 - **Number Style**, **Transition** e **Background** podem ser trocados à parte da cena.
-- **Background**: o da cena, cor sólida (*Bg Color*), **transparente** (para pôr por cima de vídeo) ou qualquer um dos 17 fundos animados (neve, fogo de artifício, luzes de Natal, champanhe, disco, …).
+- **Background**: o da cena, cor sólida (*Bg Color*), **transparente** (para pôr por cima de vídeo) ou qualquer um dos 22 fundos animados (neve, fogo de artifício, luzes de Natal, champanhe, disco, keynote, circuito, gradiente, geométrico, claro, …).
+- **Progress**: anel ou barra de progresso que mostra quanto falta (*Scene*, *None*, *Ring*, *Bar*). Em modo *To time* conta a partir do momento em que a hora foi definida; no relógio e cronómetro mostra os segundos do minuto.
 - Qualquer formato de saída: 16:9, ultrawide/LED, vertical. Os números encolhem sozinhos para caber.
 
 ## Texto e fontes
@@ -64,7 +72,7 @@ Alterar a duração enquanto a contagem corre ajusta o tempo que falta (ex.: de 
 
 ## Drama
 
-- **Tension** / **Tension Start** — a partir de X segundos antes do fim, as cores aquecem, o brilho aumenta e o ecrã pulsa a cada segundo.
+- **Tension** / **Tension Start** — a partir de X segundos antes do fim, as cores aquecem, o brilho aumenta e o ecrã pulsa a cada segundo. Para eventos corporate mais sóbrios, baixa *Tension* para 0 (mantém as cores da marca até ao fim).
 - **Last 10 s** — nos últimos 10 segundos os números crescem, tremem (*Shake*) e as margens pulsam.
 
 ## Momento zero
