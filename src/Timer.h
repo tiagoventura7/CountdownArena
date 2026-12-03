@@ -55,6 +55,7 @@ public:
 
 	void Restart();
 	void StartPause();
+	void Start();// runs (no-op in "to time" / clock, which always run)
 	void AddSeconds( double s );
 
 	/// dt: real seconds since the previous frame. nowEpoch: wall-clock seconds (local).

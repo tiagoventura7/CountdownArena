@@ -17,7 +17,7 @@ static CFFGLPluginInfo PluginInfo(
 	2,                                                 // API major version number
 	1,                                                 // API minor version number
 	1,                                                 // Plugin major version number
-	2,                                                 // Plugin minor version number
+	3,                                                 // Plugin minor version number
 	FF_SOURCE,                                         // Plugin type
 	"Animated countdown / clock with scenes and zero effects",// Plugin description
 	"Countdown Arena by Tiago Ventura"                 // About
@@ -240,6 +240,8 @@ CountdownArena::CountdownArena()
 	range( P_MSG_DURATION, "Message Time", 6, 1, 60, gMsg, true );
 
 	option( P_PROGRESS, "Progress", { "Scene", "None", "Ring", "Bar" }, 0, gLook );
+	option( P_START_ON_TRIGGER, "Start On Trigger", { "Off", "Restart", "Resume" }, 1, gCtl );
+	range( P_LOGO_SIZE, "Logo Size", 1.0f, 0.1f, 3.0f, gZero );
 
 	rng = (unsigned int)( NowEpoch() * 1000.0 );
 	Log( "Countdown Arena %s instance created", CDA_VERSION );
@@ -348,6 +350,13 @@ char* CountdownArena::GetParameterDisplay( unsigned int index )
 	case P_AFTER_ZERO: std::snprintf( buf, sizeof( buf ), "%s", kAfterZeroNames[ std::clamp( (int)std::lround( values[ index ] ), 0, AFTER_COUNT - 1 ) ] ); break;
 	case P_ZERO_FX: std::snprintf( buf, sizeof( buf ), "%s", kZeroFxNames[ std::clamp( (int)std::lround( values[ index ] ), 0, FX_COUNT - 1 ) ] ); break;
 	case P_ZERO_SHOW: std::snprintf( buf, sizeof( buf ), "%s", kZeroShowNames[ std::clamp( (int)std::lround( values[ index ] ), 0, 3 ) ] ); break;
+	case P_LOGO_SIZE: std::snprintf( buf, sizeof( buf ), "%d%%", (int)std::lround( values[ index ] * 100.0f ) ); break;
+	case P_START_ON_TRIGGER:
+	{
+		static const char* n[] = { "Off", "Restart", "Resume" };
+		std::snprintf( buf, sizeof( buf ), "%s", n[ std::clamp( (int)std::lround( values[ index ] ), 0, 2 ) ] );
+		break;
+	}
 	case P_PROGRESS:
 	{
 		static const char* n[] = { "Scene", "None", "Ring", "Bar" };
@@ -831,17 +840,27 @@ FFResult CountdownArena::ProcessOpenGL( ProcessOpenGLStruct* pGL )
 		if( d != timer.Duration() )
 			timer.SetDuration( d );
 	}
+	// The clip (or its column) was just triggered: first frame, or frames resume after a pause,
+	// because Resolume only renders sources whose clip is playing.
+	const bool triggered  = firstFrame || shownAgain;
+	const int onTrigger   = (int)std::lround( values[ P_START_ON_TRIGGER ] );// 0 off, 1 restart, 2 resume
 	if( firstFrame )
 	{
 		timer.Restart();
 		firstFrame = false;
 	}
-	else if( shownAgain && values[ P_RESTART_ON_SHOW ] > 0.5f )
+	else if( shownAgain && ( values[ P_RESTART_ON_SHOW ] > 0.5f || onTrigger == 1 ) )
 	{
 		timer.Restart();
+		rehearsing = false;
+		dt         = 0;// count from the full duration
 		for( double& m : msgStart )
 			m = -1e9;
 	}
+	if( triggered && onTrigger == 2 )
+		dt = 0;// "resume": the time the clip was hidden does not count
+	if( triggered && onTrigger != 0 )
+		timer.Start();
 	HandleEvents( now );
 
 	const bool zeroOnBeat = values[ P_ZERO_ON_BEAT ] > 0.5f;
@@ -1148,12 +1167,13 @@ FFResult CountdownArena::ProcessOpenGL( ProcessOpenGLStruct* pGL )
 		Xform zx;
 		zx.cx = cx, zx.cy = cy, zx.scale = scale;
 		float textH = values[ P_SIZE ] * H * ( wantLogo ? 0.4f : 0.6f );
-		float logoH = values[ P_SIZE ] * H * ( wantTxt ? 1.0f : 1.4f );
-		logoH       = std::min( logoH, H * 0.8f );
+		float logoH = values[ P_SIZE ] * H * ( wantTxt ? 1.0f : 1.4f ) * values[ P_LOGO_SIZE ];
+		logoH       = std::min( logoH, H * 0.95f );
 		float textCy = cy, logoCy = cy;
 		if( wantTxt && wantLogo )
 		{
 			float gapPx = textH * 0.25f;
+			logoH       = std::max( 0.1f * H, std::min( logoH, 0.95f * H - gapPx - textH ) );// keep the text on screen
 			float total = logoH + gapPx + textH;
 			logoCy      = cy + total * 0.5f - logoH * 0.5f;
 			textCy      = cy - total * 0.5f + textH * 0.5f;
@@ -1171,8 +1191,8 @@ FFResult CountdownArena::ProcessOpenGL( ProcessOpenGLStruct* pGL )
 		if( wantLogo )
 		{
 			float lw = logoH * logoTexW / (float)logoTexH;
-			if( lw > W * 0.9f )
-				lw = W * 0.9f, logoH = lw * logoTexH / (float)logoTexW;
+			if( lw > W * 0.95f )
+				lw = W * 0.95f, logoH = lw * logoTexH / (float)logoTexW;
 			lw *= scale;
 			float lh = logoH * scale;
 			logoX0 = cx - lw * 0.5f, logoX1 = cx + lw * 0.5f;

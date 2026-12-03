@@ -240,6 +240,12 @@ void Timer::StartPause()
 	started = true;
 }
 
+void Timer::Start()
+{
+	running = true;
+	started = true;
+}
+
 void Timer::AddSeconds( double s )
 {
 	switch( mode )

@@ -77,6 +77,9 @@ enum Param : unsigned int
 	P_MSG_DURATION,
 	// added in 1.2 (appended so saved compositions keep their parameter order)
 	P_PROGRESS,
+	// added in 1.3
+	P_START_ON_TRIGGER,
+	P_LOGO_SIZE,
 	P_COUNT
 };
 

@@ -31,7 +31,13 @@ No Resolume aparece em **Sources → Countdown Arena**. Arrasta para um clip.
 - **+1 min / -1 min** — acrescenta ou tira um minuto em direto.
 - **Rehearse End** — ensaia o final: mostra os últimos 15 s, o momento zero e volta sozinho à contagem real (que continua a correr por trás).
 - **Surprise** — escolhe uma cena e paleta ao acaso.
-- **Restart On Show** — reinicia sempre que o clip volta a ser disparado.
+- **Start On Trigger** — o que acontece quando clicas no clip ou na coluna:
+  - *Restart* (por defeito): começa sempre do início e arranca, mesmo com *Auto Start* desligado.
+  - *Resume*: continua de onde ficou e arranca; o tempo em que o clip esteve parado não conta.
+  - *Off*: o relógio continua a correr mesmo com o clip parado (útil para horários reais).
+
+  O plugin deteta o disparo quando o clip volta a tocar depois de ter estado parado (o Resolume só desenha os clips que estão a tocar). Para reiniciar um clip que já está a tocar, usa o botão *Restart* (mapeável por MIDI/teclado).
+- **Restart On Show** — opção antiga, equivalente a *Start On Trigger = Restart* sem forçar o arranque.
 
 Alterar a duração enquanto a contagem corre ajusta o tempo que falta (ex.: de 5 para 7 minutos acrescenta 2 minutos).
 
@@ -79,6 +85,7 @@ Alterar a duração enquanto a contagem corre ajusta o tempo que falta (ex.: de 
 
 - **Zero Effect**: o da cena (*Scene*, por defeito), explosão de luz, flash, transformação (onda de choque), confettis ou **fogo de artifício**.
 - **Zero Shows**: texto (*Zero Text*, por defeito `AGORA!` — nas cenas festivas, enquanto ficar `AGORA!`, aparece o texto da cena, ex. `FELIZ NATAL!`), logótipo PNG com transparência (*Logo*), ambos ou nada.
+- **Logo Size**: tamanho do logótipo em percentagem (10%–300%, por defeito 100%). Fica sempre dentro do ecrã; com texto + logo, o texto não é empurrado para fora.
 - **Zero Hold**: quanto tempo o momento zero fica no ecrã (0 = para sempre).
 - **After Zero**: contar o atraso (`+0:12`), ficar em `0:00`, desaparecer ou recomeçar (loop).
 - **Zero On Beat** — o relógio acerta o passo (no máximo ±20%, só no último minuto e meio) para que o zero caia exatamente no primeiro tempo de um compasso do BPM do Resolume.

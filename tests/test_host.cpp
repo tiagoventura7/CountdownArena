@@ -5,6 +5,7 @@
 // Script commands (one per line, '#' = comment):
 //   set <param index> <float>      text <param index> <utf-8 text...>
 //   bpm <bpm> <bar seconds offset>  run <seconds>          shot <out.ppm>
+//   sleep <seconds>                 (no frames: like a stopped clip; use without CDA_FRAME_DT)
 //   params                          (prints every parameter's name, type and display value)
 //
 // The plugin clocks can be sped up with the env var CDA_TIME_SCALE; "run" then takes
@@ -208,6 +209,12 @@ int main( int argc, char** argv )
 			FFMixed a;
 			a.PointerValue = &p;
 			m( 8, a, inst );
+		}
+		else if( cmd == "sleep" )// real pause without frames (simulates the clip being stopped)
+		{
+			double secs;
+			ss >> secs;
+			std::this_thread::sleep_for( std::chrono::microseconds( (long long)( secs * 1e6 ) ) );
 		}
 		else if( cmd == "bpm" )
 		{
