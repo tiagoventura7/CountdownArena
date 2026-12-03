@@ -142,6 +142,14 @@ vec4 shade( float s, vec2 n )
 		float edge = 1.0 - smoothstep( 0.0, 0.03, abs( d - 0.012 ) );
 		c = mix( c, uColC, edge * 0.8 );
 	}
+	else if( uStyle == 9 )// candy cane: diagonal stripes with a glossy highlight
+	{
+		float st = smoothstep( 0.46, 0.54, fract( ( n.x * 0.55 + n.y ) * 3.0 - uTime * 0.12 ) );
+		c = mix( uColA, vec3( 1.0, 0.97, 0.94 ), st );
+		float rim = smoothstep( 0.04, 0.0, d ) * step( 0.0, d );
+		c = mix( c, uColA * 0.45, rim * 0.6 );
+		c += vec3( 1.0 ) * exp( -pow( ( n.y - 0.8 ) * 7.0, 2.0 ) ) * 0.22 * smoothstep( 0.0, 0.05, d );
+	}
 	return vec4( c * a, a );
 }
 
@@ -351,6 +359,77 @@ float fbm( vec2 p )
 }
 vec3 hsv( float h, float s, float v ) { vec3 k = clamp( abs( mod( h * 6.0 + vec3( 0, 4, 2 ), 6.0 ) - 3.0 ) - 1.0, 0.0, 1.0 ); return v * mix( vec3( 1.0 ), k, s ); }
 
+// One firework explosion: q relative to its centre, e seconds since it exploded.
+vec3 burst( vec2 q, float e, vec3 col, float seed, float size )
+{
+	float fade = exp( -e * 1.3 );
+	if( fade < 0.015 ) return vec3( 0.0 );
+	q.y += e * e * 0.06;// gravity
+	float R  = size * ( 1.0 - exp( -e * 3.2 ) );
+	float a  = atan( q.y, q.x );
+	float N  = 30.0;
+	float ai = floor( a / ( 2.0 * PI ) * N + 0.5 );
+	float ac = ai / N * 2.0 * PI;
+	vec2 dir = vec2( cos( ac ), sin( ac ) );
+	float rr = R * ( 0.8 + 0.35 * hash1( ai + seed * 7.0 ) );
+	float d  = length( q - dir * rr );
+	float tw = 0.65 + 0.35 * sin( e * 28.0 + ai * 3.0 );
+	float spark = smoothstep( 0.011, 0.0, d ) * tw;
+	float along = dot( q, dir );
+	float streak = smoothstep( 0.0045, 0.0, abs( dot( q, vec2( -dir.y, dir.x ) ) ) ) * step( rr * 0.55, along ) * step( along, rr ) * ( along / max( rr, 1e-3 ) );
+	vec3 c = col * ( spark * 1.7 + streak * 0.45 ) * fade;
+	c += col * exp( -length( q ) * 9.0 ) * 0.35 * exp( -e * 4.0 );
+	return c;
+}
+
+// A sky of fireworks launched in a loop.
+vec3 fireworks( vec2 p, float t, int count, float period, float seed, float aspect, float top )
+{
+	vec3 c = vec3( 0.0 );
+	for( int b = 0; b < 10; ++b )
+	{
+		if( b >= count ) break;
+		float fb  = float( b );
+		float ph  = t / period + hash1( fb * 3.7 + seed );
+		float cyc = floor( ph );
+		float lt  = fract( ph ) * period;
+		float k   = cyc * 13.1 + fb * 7.7 + seed;
+		vec2 ctr  = vec2( ( hash1( k ) - 0.5 ) * aspect * 0.85, top - 0.28 * hash1( k + 1.3 ) );
+		vec3 col  = hsv( hash1( k + 2.9 ), 0.6, 1.0 );
+		float rise = 0.8;
+		if( lt < rise )
+		{
+			float y  = mix( -0.55, ctr.y, 1.0 - ( 1.0 - lt / rise ) * ( 1.0 - lt / rise ) );
+			vec2 rp  = vec2( ctr.x, y );
+			c += vec3( 1.0, 0.85, 0.6 ) * smoothstep( 0.006, 0.0, length( p - rp ) ) * 1.4;
+			float below = rp.y - p.y;
+			c += vec3( 1.0, 0.6, 0.3 ) * smoothstep( 0.003, 0.0, abs( p.x - rp.x ) ) * step( 0.0, below ) * smoothstep( 0.12, 0.0, below ) * 0.5;
+		}
+		else
+			c += burst( p - ctr, lt - rise, col, k, 0.2 + 0.18 * hash1( k + 4.1 ) );
+	}
+	return c;
+}
+
+float snowfall( vec2 uv, float t, float aspect )
+{
+	float s = 0.0;
+	for( int l = 0; l < 3; ++l )
+	{
+		float fl = float( l );
+		float sc = 7.0 + fl * 7.0;
+		vec2 q = vec2( uv.x * aspect, uv.y ) * sc + vec2( sin( t * 0.4 + fl * 2.0 ) * 0.6, t * ( 0.9 + fl * 0.45 ) );
+		vec2 id = floor( q );
+		vec2 f = fract( q ) - 0.5;
+		float h = hash( id + fl * 19.0 );
+		f.x += sin( t * 1.3 + h * 6.28 ) * 0.18;
+		f -= ( vec2( hash( id + 3.1 ), hash( id + 5.7 ) ) - 0.5 ) * 0.5;
+		float r = 0.09 - fl * 0.022;
+		s += smoothstep( r, r * 0.3, length( f ) ) * step( 0.35, h ) * ( 0.45 + 0.28 * fl );
+	}
+	return s;
+}
+
 vec3 background( vec2 uv )
 {
 	float aspect = uRes.x / uRes.y;
@@ -497,6 +576,125 @@ vec3 background( vec2 uv )
 		c = uColD * 0.8 + vec3( 0.03 ) * smoothstep( 0.4, 0.3, dd );
 		return c;
 	}
+	if( uBg == 13 )// snowy night: sky, moon, hills with pines, falling snow
+	{
+		c = mix( uColD * 1.4, mix( uColD, vec3( 0.02, 0.05, 0.16 ), 0.7 ), smoothstep( 0.0, 1.0, uv.y ) );
+		vec2 mp = vec2( aspect * 0.4, 0.37 );
+		float md = length( p - mp );
+		c += vec3( 0.95, 0.95, 0.85 ) * smoothstep( 0.06, 0.055, md ) * 0.9 + vec3( 0.5, 0.6, 0.8 ) * exp( -md * 6.0 ) * 0.25;
+		c += vec3( 1.0 ) * step( 0.996, hash( floor( uv * uRes / 2.0 ) ) ) * 0.5 * smoothstep( 0.0, 0.4, p.y );
+		float h1 = -0.35 + 0.05 * sin( p.x * 2.1 + 0.5 ) + 0.03 * sin( p.x * 5.3 );
+		float h2 = -0.43 + 0.04 * sin( p.x * 1.6 + 2.0 ) + 0.02 * sin( p.x * 7.0 );
+		// pines on the far hill
+		float cell = floor( p.x * 9.0 );
+		float tx = ( fract( p.x * 9.0 ) - 0.5 ) / 9.0;
+		float th = 0.06 + 0.07 * hash1( cell );
+		float base = -0.35 + 0.05 * sin( ( cell + 0.5 ) / 9.0 * 2.1 + 0.5 ) + 0.03 * sin( ( cell + 0.5 ) / 9.0 * 5.3 );
+		float tree = step( 0.45, hash1( cell + 7.0 ) ) * step( base, p.y ) * step( p.y, base + th ) * step( abs( tx ), ( base + th - p.y ) * 0.32 );
+		vec3 farHill = vec3( 0.55, 0.62, 0.78 ) * ( 0.75 + 0.25 * smoothstep( h1 - 0.15, h1, p.y ) );
+		if( p.y < h1 ) c = farHill;
+		c = mix( c, vec3( 0.03, 0.08, 0.08 ), tree );
+		if( p.y < h2 ) c = vec3( 0.75, 0.8, 0.92 ) * ( 0.85 + 0.15 * smoothstep( h2 - 0.2, h2, p.y ) );
+		c += vec3( 0.95, 0.97, 1.0 ) * snowfall( uv, t, aspect );
+		return c;
+	}
+	if( uBg == 14 )// fireworks over a skyline
+	{
+		c = mix( uColD * 1.5 + vec3( 0.03, 0.02, 0.06 ), uColD * 0.5, smoothstep( 0.0, 1.0, uv.y ) );
+		c += fireworks( p, t, 6, 3.2, 1.0, aspect, 0.38 ) * 0.9;
+		// skyline
+		float bx = floor( p.x * 14.0 );
+		float bh = -0.36 + 0.13 * hash1( bx * 1.7 ) + 0.06 * step( 0.85, hash1( bx + 3.0 ) );
+		if( p.y < bh )
+		{
+			c = vec3( 0.012, 0.012, 0.025 );
+			vec2 w = vec2( fract( p.x * 14.0 ) * 6.0, ( p.y + 1.0 ) * 70.0 );
+			vec2 wid = floor( w );
+			float win = step( 0.25, fract( w.x ) ) * step( fract( w.x ), 0.75 ) * step( 0.3, fract( w.y ) ) * step( fract( w.y ), 0.75 );
+			c += vec3( 1.0, 0.8, 0.45 ) * win * step( 0.72, hash( wid + bx * 9.0 ) ) * 0.35 * step( p.y, bh - 0.015 );
+		}
+		c += uColC * 0.06 * exp( -abs( p.y + 0.36 ) * 12.0 );
+		return c;
+	}
+	if( uBg == 15 )// Christmas lights: garlands of twinkling bulbs + warm bokeh
+	{
+		c = uColD * 1.3 + uColB * 0.05 * fbm( p * 2.0 + t * 0.03 );
+		for( int i = 0; i < 14; ++i )
+		{
+			float fi = float( i );
+			vec2 pos = vec2( hash1( fi * 2.1 ) * 2.0 - 1.0, hash1( fi + 5.5 ) * 1.1 - 0.6 ) * vec2( aspect * 0.55, 1.0 );
+			float r = 0.05 + 0.08 * hash1( fi + 9.0 );
+			float dd = length( p - pos );
+			vec3 bc = i % 3 == 0 ? uColA : ( i % 3 == 1 ? uColB : uColC );
+			c += bc * smoothstep( r, r * 0.8, dd ) * 0.08;
+		}
+		const vec3 bulbs[ 4 ] = vec3[]( vec3( 1.0, 0.15, 0.1 ), vec3( 0.15, 0.9, 0.3 ), vec3( 1.0, 0.75, 0.2 ), vec3( 0.25, 0.5, 1.0 ) );
+		for( int g = 0; g < 2; ++g )
+		{
+			float fg = float( g );
+			float span = 0.55 + 0.25 * fg;
+			float x = p.x / span + fg * 0.5;
+			float fx = fract( x ) * 2.0 - 1.0;
+			float y0 = 0.47 - fg * 0.1;
+			float wire = y0 - 0.1 * ( 1.0 - fx * fx );
+			c = mix( c, vec3( 0.02, 0.05, 0.02 ), smoothstep( 0.004, 0.0, abs( p.y - wire ) ) * 0.9 );
+			float nb = 7.0;
+			float bi = floor( fract( x ) * nb );
+			float bxl = ( bi + 0.5 ) / nb;
+			float bfx = bxl * 2.0 - 1.0;
+			vec2 bp = vec2( ( floor( x ) + bxl - fg * 0.5 ) * span, y0 - 0.1 * ( 1.0 - bfx * bfx ) - 0.022 );
+			float id = floor( x ) * nb + bi + fg * 31.0;
+			vec3 bc = bulbs[ int( mod( id, 4.0 ) ) ];
+			float tw = 0.55 + 0.45 * sin( uClock * ( 1.5 + hash1( id ) * 2.5 ) + hash1( id + 3.0 ) * 6.28 );
+			vec2 dq = ( p - bp ) * vec2( 1.0, 0.75 );
+			float db = length( dq );
+			c += bc * ( smoothstep( 0.016, 0.01, db ) * 1.3 + exp( -db * 28.0 ) * 0.55 ) * tw;
+		}
+		return c * ( 0.6 + 0.4 * vig );
+	}
+	if( uBg == 16 )// champagne: warm gradient with rising bubbles
+	{
+		c = mix( uColD * 1.2, uColB * 0.32, smoothstep( -0.1, 1.0, uv.y ) );
+		for( int l = 0; l < 3; ++l )
+		{
+			float fl = float( l );
+			float sc = 6.0 + fl * 6.0;
+			vec2 q = vec2( uv.x * aspect, uv.y ) * sc - vec2( 0.0, t * ( 0.6 + fl * 0.35 ) );
+			vec2 id = floor( q );
+			vec2 f = fract( q ) - 0.5;
+			float h = hash( id + fl * 11.0 );
+			f.x += sin( t * 2.0 + h * 6.28 + q.y ) * 0.12;
+			float r = 0.08 + 0.12 * hash( id + 4.0 );
+			float d = length( f );
+			float ring = smoothstep( r, r - 0.03, d ) - smoothstep( r - 0.04, r - 0.09, d ) * 0.7;
+			float hl = smoothstep( 0.03, 0.0, length( f - vec2( -r * 0.35, r * 0.35 ) ) );
+			c += mix( uColA, vec3( 1.0 ), 0.4 ) * ( ring * 0.35 + hl * 0.6 ) * step( 0.5, h ) * ( 0.5 + 0.3 * fl );
+		}
+		c += vec3( 1.0, 0.9, 0.7 ) * step( 0.997, hash( floor( uv * uRes / 2.0 ) + floor( uClock * 3.0 ) ) ) * 0.6;
+		return c * ( 0.6 + 0.4 * vig );
+	}
+	if( uBg == 17 )// disco: mirror-ball reflections + sweeping beams
+	{
+		c = uColD;
+		float ang = t * 0.25;
+		mat2 rot = mat2( cos( ang ), -sin( ang ), sin( ang ), cos( ang ) );
+		vec2 q = rot * ( p * vec2( 1.0, 1.25 ) ) * 7.0;
+		vec2 id = floor( q );
+		vec2 f = fract( q ) - 0.5;
+		float h = hash( id );
+		float spot = smoothstep( 0.2, 0.08, length( f ) ) * step( 0.55, h );
+		c += hsv( fract( h * 3.0 + t * 0.05 ), 0.6, 1.0 ) * spot * ( 0.35 + 0.25 * sin( uClock * 3.0 + h * 20.0 ) );
+		for( int i = 0; i < 3; ++i )
+		{
+			float fi = float( i );
+			vec2 o = vec2( ( fi - 1.0 ) * 0.5 * aspect, 0.6 );
+			vec2 d = p - o;
+			float a0 = sin( t * ( 0.5 + fi * 0.2 ) + fi * 2.0 ) * 0.6;
+			float a = atan( d.x, -d.y );
+			c += hsv( fi / 3.0 + t * 0.03, 0.7, 1.0 ) * exp( -pow( ( a - a0 ) * 10.0, 2.0 ) ) * 0.18 * smoothstep( 1.8, 0.2, length( d ) );
+		}
+		return c * ( 0.6 + 0.4 * vig );
+	}
 	// 12 soft gradient blobs
 	vec2 a1 = vec2( sin( t * 0.13 ), cos( t * 0.11 ) ) * 0.5;
 	vec2 a2 = vec2( cos( t * 0.09 + 2.0 ), sin( t * 0.12 + 1.0 ) ) * 0.6;
@@ -577,6 +775,14 @@ void main()
 			float r = length( pc );
 			float ring = exp( -pow( ( r - zt * 1.1 ) * 14.0, 2.0 ) ) * exp( -zt * 1.0 );
 			fx += uColC * ring * 1.3 + vec3( 1.0 ) * exp( -zt * 5.0 ) * 0.5;
+		}
+		else if( uZeroFx == 5 )// fireworks: a big burst at the centre, then a sky full
+		{
+			fx += burst( pc, zt, mix( uColC, vec3( 1.0 ), 0.3 ), 3.0, 0.55 ) * 1.3;
+			fx += burst( pc + vec2( 0.35 * aspect * 0.5, -0.12 ), zt - 0.35, hsv( 0.95, 0.6, 1.0 ), 5.0, 0.35 );
+			fx += burst( pc + vec2( -0.4 * aspect * 0.5, -0.18 ), zt - 0.6, hsv( 0.55, 0.6, 1.0 ), 7.0, 0.35 );
+			fx += fireworks( ( uv - 0.5 ) * vec2( aspect, 1.0 ), zt + 0.8, 8, 2.2, 11.0, aspect, 0.4 ) * smoothstep( 14.0, 9.0, zt );
+			fx += vec3( 1.0 ) * exp( -zt * 6.0 ) * 0.5;
 		}
 		else if( uZeroFx == 4 )// confetti
 		{

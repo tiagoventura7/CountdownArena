@@ -37,18 +37,30 @@ Alterar a duração enquanto a contagem corre ajusta o tempo que falta (ex.: de 
 
 ## Visual
 
-- **12 cenas**: Neon, Pink neon, Split-flap (painel de aeroporto), Liquid metal, Particles, Minimal, Synthwave, Cinema, Aurora, LED board, Gold gala, Party.
-- **18 paletas** + **Custom** (cor própria em *Custom Color*).
+- **18 cenas**: Neon, Pink neon, Split-flap (painel de aeroporto), Liquid metal, Particles, Minimal, Synthwave, Cinema, Aurora, LED board, Gold gala, Party e as festivas:
+  - **Christmas** — luzes de Natal a cintilar, números dourados/vermelhos, confettis e `FELIZ NATAL!` no zero
+  - **Candy cane** — números às riscas de bengala de Natal, noite com neve a cair
+  - **Snowy night** — números de vidro sobre colinas com neve, pinheiros e lua
+  - **New Year** — fogo de artifício sobre a cidade, cartões a virar, `FELIZ {ano}!` e fogo de artifício no zero
+  - **Champagne** — bolhas de champanhe a subir, `FELIZ ANO NOVO!`
+  - **Disco** — reflexos de bola de espelhos e feixes de luz
+- **23 paletas** (incluindo Christmas, Snow, New Year Gold, Champagne, Disco) + **Custom** (cor própria em *Custom Color*).
 - **Transições entre números**: cintilação de néon, fluxo de metal, partículas que se desfazem e recompõem, virar de cartões (split-flap), rolar, zoom, fade, corte.
 - **Number Style**, **Transition** e **Background** podem ser trocados à parte da cena.
-- **Background**: o da cena, cor sólida (*Bg Color*), **transparente** (para pôr por cima de vídeo) ou qualquer um dos 12 fundos animados.
+- **Background**: o da cena, cor sólida (*Bg Color*), **transparente** (para pôr por cima de vídeo) ou qualquer um dos 17 fundos animados (neve, fogo de artifício, luzes de Natal, champanhe, disco, …).
 - Qualquer formato de saída: 16:9, ultrawide/LED, vertical. Os números encolhem sozinhos para caber.
 
 ## Texto e fontes
 
 - **Above Numbers / Below Numbers** — legendas por cima e por baixo, sempre centradas com os números.
 - **Number Font / Text Font / Zero Font** — escreve o nome de uma fonte instalada no sistema (ex.: `Bahnschrift`, `Arial Black`, `Bebas Neue`, `Helvetica Neue Light`) ou o caminho completo de um `.ttf/.otf`. Vazio = fonte da cena. Se a fonte não existir, usa a seguinte da lista da cena.
-- Acentos e `ç` funcionam.
+- Acentos e `ç` funcionam. Se a fonte escolhida não tiver uma letra, essa letra sai com a fonte interna.
+- **`{ano}`** em qualquer texto (legendas, mensagens, Zero Text) é trocado pelo ano em que a contagem chega a zero — `CONTAGEM PARA {ano}` mostra `2027` durante os últimos minutos de 2026.
+
+### Passagem de ano em 3 passos
+1. *Scene* → **New Year** (ou Champagne).
+2. *Mode* → **To time**, *Target Time* → `00:00` (é sempre a próxima meia-noite; também aceita `2027-01-01 00:00`).
+3. *Above Numbers* → `CONTAGEM PARA {ano}`. No zero aparece `FELIZ 2027!` com fogo de artifício.
 
 ## Drama
 
@@ -57,8 +69,8 @@ Alterar a duração enquanto a contagem corre ajusta o tempo que falta (ex.: de 
 
 ## Momento zero
 
-- **Zero Effect**: explosão de luz, flash, transformação (onda de choque) ou confettis.
-- **Zero Shows**: texto (*Zero Text*, por defeito `AGORA!`), logótipo PNG com transparência (*Logo*), ambos ou nada.
+- **Zero Effect**: o da cena (*Scene*, por defeito), explosão de luz, flash, transformação (onda de choque), confettis ou **fogo de artifício**.
+- **Zero Shows**: texto (*Zero Text*, por defeito `AGORA!` — nas cenas festivas, enquanto ficar `AGORA!`, aparece o texto da cena, ex. `FELIZ NATAL!`), logótipo PNG com transparência (*Logo*), ambos ou nada.
 - **Zero Hold**: quanto tempo o momento zero fica no ecrã (0 = para sempre).
 - **After Zero**: contar o atraso (`+0:12`), ficar em `0:00`, desaparecer ou recomeçar (loop).
 - **Zero On Beat** — o relógio acerta o passo (no máximo ±20%, só no último minuto e meio) para que o zero caia exatamente no primeiro tempo de um compasso do BPM do Resolume.

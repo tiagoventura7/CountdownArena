@@ -96,8 +96,13 @@ static void Edt2d( std::vector< float >& grid, int w, int h )
 // ---------------------------------------------------------------------------
 
 FontAtlas::FontAtlas() :
-	info( new stbtt_fontinfo() )
+	info( new stbtt_fontinfo() ),
+	fallback( new stbtt_fontinfo() )
 {
+	if( stbtt_InitFont( fallback.get(), kFallbackFont, 0 ) )
+		fallbackScaleEm = stbtt_ScaleForMappingEmToPixels( fallback.get(), 1.0f );
+	else
+		fallback.reset();
 }
 
 FontAtlas::~FontAtlas() = default;
@@ -212,6 +217,15 @@ std::string FontAtlas::Load( const std::vector< std::string >& candidates )
 		std::string path = FindFontFile( c );
 		if( !path.empty() && LoadFile( path, c ) )
 		{
+			// Skip fonts without basic Latin letters and digits (symbol / non-Latin fonts).
+			int missing = 0;
+			for( int ch : { 'A', 'E', 'a', 'e', '0', '5' } )
+				missing += stbtt_FindGlyphIndex( info.get(), ch ) == 0;
+			if( missing > 0 )
+			{
+				Log( "font '%s' -> %s has no Latin letters/digits, skipped", c.c_str(), path.c_str() );
+				continue;
+			}
 			Log( "font '%s' -> %s", c.c_str(), path.c_str() );
 			loadedName = c;
 			return c;
@@ -259,19 +273,27 @@ const Glyph& FontAtlas::Get( uint32_t cp )
 		return none;
 
 	Glyph g;
-	int gi = stbtt_FindGlyphIndex( info.get(), (int)cp );
+	stbtt_fontinfo* fi = info.get();
+	float unitEm       = scaleEm;
+	int gi             = stbtt_FindGlyphIndex( fi, (int)cp );
 	if( gi == 0 && cp == 0xA0 )
-		gi = stbtt_FindGlyphIndex( info.get(), ' ' );
+		gi = stbtt_FindGlyphIndex( fi, ' ' );
+	if( gi == 0 && cp > ' ' && fallback )
+	{
+		int fgi = stbtt_FindGlyphIndex( fallback.get(), (int)cp );
+		if( fgi )
+			fi = fallback.get(), unitEm = fallbackScaleEm, gi = fgi;
+	}
 	int adv, lsb;
-	stbtt_GetGlyphHMetrics( info.get(), gi, &adv, &lsb );
-	g.advance = adv * scaleEm;
+	stbtt_GetGlyphHMetrics( fi, gi, &adv, &lsb );
+	g.advance = adv * unitEm;
 
 	const float E  = (float)( kEmPx * kSuper );// hi-res pixels per em
-	const float sc = scaleEm * E;
+	const float sc = unitEm * E;
 	int ix0, iy0, ix1, iy1;
-	stbtt_GetGlyphBitmapBox( info.get(), gi, sc, sc, &ix0, &iy0, &ix1, &iy1 );
+	stbtt_GetGlyphBitmapBox( fi, gi, sc, sc, &ix0, &iy0, &ix1, &iy1 );
 	int bw = ix1 - ix0, bh = iy1 - iy0;
-	if( bw > 0 && bh > 0 && !stbtt_IsGlyphEmpty( info.get(), gi ) )
+	if( bw > 0 && bh > 0 && !stbtt_IsGlyphEmpty( fi, gi ) )
 	{
 		const int pad = kSpreadPx * kSuper;
 		int W         = bw + 2 * pad, H = bh + 2 * pad;
@@ -289,7 +311,7 @@ const Glyph& FontAtlas::Get( uint32_t cp )
 		}
 
 		std::vector< unsigned char > bmp( (size_t)W * H, 0 );
-		stbtt_MakeGlyphBitmap( info.get(), &bmp[ (size_t)pad * W + pad ], bw, bh, W, sc, sc, gi );
+		stbtt_MakeGlyphBitmap( fi, &bmp[ (size_t)pad * W + pad ], bw, bh, W, sc, sc, gi );
 
 		std::vector< float > in( (size_t)W * H ), out( (size_t)W * H );
 		for( size_t i = 0; i < bmp.size(); ++i )

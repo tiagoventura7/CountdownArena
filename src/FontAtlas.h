@@ -56,6 +56,8 @@ private:
 	std::vector< unsigned char > fileData;
 	std::unique_ptr< stbtt_fontinfo > info;
 	float scaleEm = 1;// font units -> em
+	std::unique_ptr< stbtt_fontinfo > fallback;// built-in font for characters the chosen font lacks
+	float fallbackScaleEm = 1;
 	std::string loadedName;
 
 	std::unordered_map< uint32_t, Glyph > glyphs;

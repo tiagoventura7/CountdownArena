@@ -7,8 +7,8 @@ if(APPLE)
     endif()
 endif()
 
-project(CountdownArena VERSION 1.0.0 LANGUAGES CXX)
-set(CDA_VERSION_STRING "1.0.0")
+project(CountdownArena VERSION 1.1.0 LANGUAGES CXX)
+set(CDA_VERSION_STRING "1.1.0")
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)

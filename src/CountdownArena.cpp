@@ -6,6 +6,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <ctime>
 
 using namespace cda;
 
@@ -16,7 +17,7 @@ static CFFGLPluginInfo PluginInfo(
 	2,                                                 // API major version number
 	1,                                                 // API minor version number
 	1,                                                 // Plugin major version number
-	0,                                                 // Plugin minor version number
+	1,                                                 // Plugin minor version number
 	FF_SOURCE,                                         // Plugin type
 	"Animated countdown / clock with scenes and zero effects",// Plugin description
 	"Countdown Arena by Tiago Ventura"                 // About
@@ -27,7 +28,7 @@ static const int kFloatsPerVertex = 32;
 static const char* kModeNames[]      = { "Countdown", "To time", "Stopwatch", "Clock" };
 static const char* kFormatNames[]    = { "Auto", "H:MM:SS", "MM:SS", "Seconds", "M:SS.t", "Days" };
 static const char* kAfterZeroNames[] = { "Overtime (+0:12)", "Hold 0:00", "Disappear", "Loop" };
-static const char* kZeroFxNames[]    = { "None", "Light burst", "Flash", "Transform", "Confetti" };
+static const char* kZeroFxNames[]    = { "None", "Light burst", "Flash", "Transform", "Confetti", "Fireworks", "Scene" };
 static const char* kZeroShowNames[]  = { "Text", "Logo", "Text + logo", "Nothing" };
 enum
 {
@@ -36,14 +37,7 @@ enum
 	ZS_BOTH,
 	ZS_NOTHING
 };
-enum
-{
-	FX_NONE = 0,
-	FX_BURST,
-	FX_FLASH,
-	FX_TRANSFORM,
-	FX_CONFETTI
-};
+
 
 static bool IsDigit( uint32_t c )
 {
@@ -70,6 +64,36 @@ static RGB Hsv( float h, float s, float v )
 	float b = 2.0f - std::fabs( h * 6.0f - 4.0f );
 	r = Clamp01( r ), g = Clamp01( g ), b = Clamp01( b );
 	return { v * ( 1.0f + s * ( r - 1.0f ) ), v * ( 1.0f + s * ( g - 1.0f ) ), v * ( 1.0f + s * ( b - 1.0f ) ) };
+}
+
+// "Palette" option values: 0 = scene, 1..18 = first palettes, 19 = Custom (kept from v1.0 so saved
+// compositions still work), 20.. = palettes added later.
+static const int kFirstPalettes = 18;
+static const int kCustomValue   = 19;
+static int PaletteValue( int paletteIndex )
+{
+	return paletteIndex < kFirstPalettes ? paletteIndex + 1 : paletteIndex + 2;
+}
+static int PaletteIndexFromValue( int v )// -1 = scene, -2 = custom
+{
+	if( v <= 0 )
+		return -1;
+	if( v == kCustomValue )
+		return -2;
+	int i = v <= kFirstPalettes ? v - 1 : v - 2;
+	return i >= 0 && i < kPaletteCount ? i : -1;
+}
+
+/// Replaces {ano} / {year} with a year.
+static std::string ExpandYear( std::string s, int year )
+{
+	for( const char* key : { "{ano}", "{ANO}", "{year}", "{YEAR}" } )
+	{
+		size_t p;
+		while( ( p = s.find( key ) ) != std::string::npos )
+			s.replace( p, std::strlen( key ), std::to_string( year ) );
+	}
+	return s;
 }
 
 // ---------------------------------------------------------------------------
@@ -155,11 +179,13 @@ CountdownArena::CountdownArena()
 		for( int i = 0; i < kSceneCount; ++i )
 			scenes.push_back( kScenes[ i ].name );
 		option( P_SCENE, "Scene", scenes, 0, gLook );
-		std::vector< std::string > pals = { "Scene" };
+		SetOptionParamInfo( P_PALETTE, "Palette", (unsigned int)kPaletteCount + 2, 0.0f );
+		SetParamElementInfo( P_PALETTE, 0, "Scene", 0.0f );
 		for( int i = 0; i < kPaletteCount; ++i )
-			pals.push_back( kPalettes[ i ].name );
-		pals.push_back( "Custom" );
-		option( P_PALETTE, "Palette", pals, 0, gLook );
+			SetParamElementInfo( P_PALETTE, (unsigned int)i + 1, kPalettes[ i ].name, (float)PaletteValue( i ) );
+		SetParamElementInfo( P_PALETTE, (unsigned int)kPaletteCount + 1, "Custom", (float)kCustomValue );
+		SetParamGroup( P_PALETTE, gLook );
+		values[ P_PALETTE ] = 0.0f;
 	}
 	color( P_CUSTOM_HUE, "Custom Color", 0.55f, 0.8f, 1.0f, gLook );
 	option( P_STYLE, "Number Style", list( kStyleNames, STYLE_COUNT, "Scene" ), 0, gLook );
@@ -190,7 +216,15 @@ CountdownArena::CountdownArena()
 	boolean( P_LAST10, "Last 10 s", true, gDram );
 	range( P_SHAKE, "Shake", 0.5f, 0.0f, 1.0f, gDram );
 
-	option( P_ZERO_FX, "Zero Effect", list( kZeroFxNames, 5, nullptr ), FX_BURST, gZero );
+	{
+		// "Scene" first; values stay compatible with v1.0 (0..4).
+		const int order[] = { FX_SCENE, FX_NONE, FX_BURST, FX_FLASH, FX_TRANSFORM, FX_CONFETTI, FX_FIREWORKS };
+		SetOptionParamInfo( P_ZERO_FX, "Zero Effect", FX_COUNT, (float)FX_SCENE );
+		for( int i = 0; i < FX_COUNT; ++i )
+			SetParamElementInfo( P_ZERO_FX, (unsigned int)i, kZeroFxNames[ order[ i ] ], (float)order[ i ] );
+		SetParamGroup( P_ZERO_FX, gZero );
+		values[ P_ZERO_FX ] = (float)FX_SCENE;
+	}
 	option( P_ZERO_SHOW, "Zero Shows", list( kZeroShowNames, 4, nullptr ), ZS_TEXT, gZero );
 	text( P_ZERO_TEXT, "Zero Text", "AGORA!", gZero );
 	SetFileParamInfo( P_LOGO, "Logo (PNG)", { "png", "jpg", "jpeg" }, "" );
@@ -310,13 +344,14 @@ char* CountdownArena::GetParameterDisplay( unsigned int index )
 	case P_MODE: std::snprintf( buf, sizeof( buf ), "%s", kModeNames[ std::clamp( (int)std::lround( values[ index ] ), 0, MODE_COUNT - 1 ) ] ); break;
 	case P_FORMAT: std::snprintf( buf, sizeof( buf ), "%s", kFormatNames[ std::clamp( (int)std::lround( values[ index ] ), 0, FMT_COUNT - 1 ) ] ); break;
 	case P_AFTER_ZERO: std::snprintf( buf, sizeof( buf ), "%s", kAfterZeroNames[ std::clamp( (int)std::lround( values[ index ] ), 0, AFTER_COUNT - 1 ) ] ); break;
-	case P_ZERO_FX: std::snprintf( buf, sizeof( buf ), "%s", kZeroFxNames[ std::clamp( (int)std::lround( values[ index ] ), 0, 4 ) ] ); break;
+	case P_ZERO_FX: std::snprintf( buf, sizeof( buf ), "%s", kZeroFxNames[ std::clamp( (int)std::lround( values[ index ] ), 0, FX_COUNT - 1 ) ] ); break;
 	case P_ZERO_SHOW: std::snprintf( buf, sizeof( buf ), "%s", kZeroShowNames[ std::clamp( (int)std::lround( values[ index ] ), 0, 3 ) ] ); break;
 	case P_SCENE: std::snprintf( buf, sizeof( buf ), "%s", CurrentScene().name ); break;
 	case P_PALETTE:
 	{
 		int p = (int)std::lround( values[ index ] );
-		std::snprintf( buf, sizeof( buf ), "%s", p <= 0 ? "Scene" : p <= kPaletteCount ? kPalettes[ p - 1 ].name : "Custom" );
+		int i = PaletteIndexFromValue( p );
+		std::snprintf( buf, sizeof( buf ), "%s", i == -1 ? "Scene" : i == -2 ? "Custom" : kPalettes[ i ].name );
 		break;
 	}
 	case P_STYLE:
@@ -384,13 +419,13 @@ int CountdownArena::CurrentBackground() const
 }
 CountdownArena::Colors CountdownArena::CurrentColors() const
 {
-	int p = (int)std::lround( values[ P_PALETTE ] );
-	if( p >= 1 && p <= kPaletteCount )
+	int p = PaletteIndexFromValue( (int)std::lround( values[ P_PALETTE ] ) );
+	if( p >= 0 )
 	{
-		const Palette& pal = kPalettes[ p - 1 ];
+		const Palette& pal = kPalettes[ p ];
 		return { pal.a, pal.b, pal.c, pal.d };
 	}
-	if( p == kPaletteCount + 1 )
+	if( p == -2 )
 	{
 		float h = values[ P_CUSTOM_HUE ], s = values[ P_CUSTOM_SAT ], v = values[ P_CUSTOM_BRI ];
 		return { Hsv( h, s * 0.75f, v ), Hsv( h + 0.07f, std::min( 1.0f, s * 1.1f ), v * 0.7f ), Hsv( h - 0.02f, s, v ),
@@ -585,7 +620,7 @@ void CountdownArena::HandleEvents( double now )
 		if( s >= SceneIndex() )
 			++s;
 		rng = rng * 1664525u + 1013904223u;
-		int p = 1 + (int)( ( rng >> 8 ) % kPaletteCount );
+		int p = PaletteValue( (int)( ( rng >> 8 ) % kPaletteCount ) );
 		values[ P_SCENE ]   = (float)s;
 		values[ P_PALETTE ] = ( rng >> 20 ) % 3 == 0 ? 0.0f : (float)p;// sometimes keep the scene's own palette
 		RaiseParamEvent( P_SCENE, FF_EVENT_FLAG_VALUE );
@@ -807,7 +842,9 @@ FFResult CountdownArena::ProcessOpenGL( ProcessOpenGLStruct* pGL )
 		rehearsal.Update( dt, epoch, bpm, barPhase, zeroOnBeat );
 
 	const int zeroShow  = (int)std::lround( values[ P_ZERO_SHOW ] );
-	const int zeroFx    = (int)std::lround( values[ P_ZERO_FX ] );
+	int zeroFx          = (int)std::lround( values[ P_ZERO_FX ] );
+	if( zeroFx == FX_SCENE || zeroFx < 0 || zeroFx >= FX_COUNT )
+		zeroFx = CurrentScene().zeroFx;
 	const double hold   = std::lround( values[ P_ZERO_HOLD ] );
 	const int afterZero = (int)std::lround( values[ P_AFTER_ZERO ] );
 	const bool hasZeroContent = zeroShow != ZS_NOTHING;
@@ -919,6 +956,22 @@ FFResult CountdownArena::ProcessOpenGL( ProcessOpenGLStruct* pGL )
 		}
 	}
 
+	// {ano}: the year in which zero falls (so "FELIZ {ano}!" says 2027 during the last minutes of 2026)
+	int year;
+	{
+		double when = epoch;
+		if( ( mode == MODE_COUNTDOWN || mode == MODE_TO_TIME ) && value > 0 )
+			when += value;
+		time_t tt = (time_t)when;
+		std::tm tmv{};
+#ifdef _WIN32
+		localtime_s( &tmv, &tt );
+#else
+		localtime_r( &tt, &tmv );
+#endif
+		year = tmv.tm_year + 1900;
+	}
+
 	// tension / last 10 s
 	const bool countingDown = mode == MODE_COUNTDOWN || mode == MODE_TO_TIME;
 	float tensionTarget     = 0.0f;
@@ -1021,7 +1074,7 @@ FFResult CountdownArena::ProcessOpenGL( ProcessOpenGLStruct* pGL )
 		if( since < dur )
 		{
 			msgAlpha = Clamp01( (float)since / 0.4f ) * Clamp01( (float)( dur - since ) / 0.6f );
-			msgText  = Str( P_MSG1 + 2 * msgActive );
+			msgText  = ExpandYear( Str( P_MSG1 + 2 * msgActive ), year );
 		}
 		else
 			msgActive = -1;
@@ -1033,13 +1086,13 @@ FFResult CountdownArena::ProcessOpenGL( ProcessOpenGLStruct* pGL )
 		return w > 0 && w * e > 0.94f * W ? 0.94f * W / w : e;
 	};
 	{
-		std::string above = Str( P_LABEL_ABOVE );
+		std::string above = ExpandYear( Str( P_LABEL_ABOVE ), year );
 		if( !above.empty() && labelAlpha > 0 )
 		{
 			float e = fitEm( textFont, above, labelEm );
 			LayoutText( vLabel, textFont, above, e, cx + xf.ox, numTop + e * 0.32f, none, labelAlpha );
 		}
-		std::string below = Str( P_LABEL_BELOW );
+		std::string below = ExpandYear( Str( P_LABEL_BELOW ), year );
 		float belowY      = numBottom - labelEm * ( 0.32f + capT );
 		if( !below.empty() && labelAlpha * ( 1.0f - msgAlpha ) > 0 )
 		{
@@ -1064,6 +1117,9 @@ FFResult CountdownArena::ProcessOpenGL( ProcessOpenGLStruct* pGL )
 		bool wantTxt = zeroShow == ZS_TEXT || zeroShow == ZS_BOTH || ( zeroShow == ZS_LOGO && !logoTex );
 		bool wantLogo = ( zeroShow == ZS_LOGO || zeroShow == ZS_BOTH ) && logoTex && logoTexH > 0;
 		std::string zText = Str( P_ZERO_TEXT );
+		if( zText == "AGORA!" && CurrentScene().zeroText )
+			zText = CurrentScene().zeroText;
+		zText = ExpandYear( zText, year );
 		Xform zx;
 		zx.cx = cx, zx.cy = cy, zx.scale = scale;
 		float textH = values[ P_SIZE ] * H * ( wantLogo ? 0.4f : 0.6f );
@@ -1117,10 +1173,18 @@ FFResult CountdownArena::ProcessOpenGL( ProcessOpenGLStruct* pGL )
 	glEnable( GL_BLEND );
 	glBlendFunc( GL_ONE, GL_ONE_MINUS_SRC_ALPHA );
 
-	const int labelStyle = style == STYLE_FLAP ? STYLE_SOLID : style;
+	// Labels: metal styles are unreadable at small sizes -> flat accent colour; candy/flap -> flat main colour.
+	const bool metal     = style == STYLE_GOLD || style == STYLE_CHROME;
+	const int labelStyle = ( metal || style == STYLE_FLAP || style == STYLE_CANDY ) ? STYLE_SOLID : style;
+	const int zeroStyle  = ( style == STYLE_FLAP || style == STYLE_CANDY ) ? STYLE_SOLID : style;
 	DrawBatch( vNum, numberFont.Texture(), style, false );
+	DrawBatch( vZero, zeroFont.Texture(), zeroStyle, false );
+	if( labelStyle == STYLE_SOLID && style != STYLE_SOLID )
+	{
+		RGB lc = metal ? Mix( col.c, { 1, 1, 1 }, 0.25f ) : col.a;
+		gColA = gColB = lc;
+	}
 	DrawBatch( vLabel, textFont.Texture(), labelStyle, false );
-	DrawBatch( vZero, zeroFont.Texture(), labelStyle, false );
 	if( drawLogo )
 		DrawBatch( vLogo, logoTex, 0, true );
 	glDisable( GL_BLEND );
