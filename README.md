@@ -4,6 +4,10 @@ Plugin FFGL (fonte) para **Resolume Arena / Avenue 7** que gera uma contagem dec
 
 Funciona em **Windows (64-bit)** e **macOS (Apple Silicon e Intel, 10.15+)**. Não precisa de conta, licença nem internet.
 
+![Countdown Arena — passagem de ano](docs/images/zero-new-year.jpg)
+
+[Ver todas as cenas ↓](#galeria) · [Descarregar a última versão](https://github.com/tiagoventura7/CountdownArena/releases/latest)
+
 ## Instalação
 
 **Windows:** copia `CountdownArena.dll` para a pasta de efeitos extra do Resolume, por exemplo `Documents\Resolume Arena\Extra Effects` (ou outra pasta definida em *Preferences → Video → FFGL plugin folders*). Reinicia o Resolume.
@@ -12,6 +16,46 @@ Funciona em **Windows (64-bit)** e **macOS (Apple Silicon e Intel, 10.15+)**. N�
 `xattr -dr com.apple.quarantine ~/Documents/Resolume\ Arena/Extra\ Effects/CountdownArena.bundle`
 
 No Resolume aparece em **Sources → Countdown Arena**. Arrasta para um clip.
+
+## Galeria
+
+*Imagens geradas pelo próprio plugin (960×540). Legendas e textos são parâmetros — escreve os teus.*
+
+### Clássicas
+| | | |
+|:-:|:-:|:-:|
+| ![Neon](docs/images/scene-neon.jpg) | ![Pink neon](docs/images/scene-pink-neon.jpg) | ![Split-flap](docs/images/scene-split-flap.jpg) |
+| **Neon** | **Pink neon** | **Split-flap** |
+| ![Liquid metal](docs/images/scene-liquid-metal.jpg) | ![Particles](docs/images/scene-particles.jpg) | ![Minimal](docs/images/scene-minimal.jpg) |
+| **Liquid metal** | **Particles** | **Minimal** |
+| ![Synthwave](docs/images/scene-synthwave.jpg) | ![Cinema](docs/images/scene-cinema.jpg) | ![Aurora](docs/images/scene-aurora.jpg) |
+| **Synthwave** | **Cinema** | **Aurora** |
+| ![LED board](docs/images/scene-led-board.jpg) | ![Gold gala](docs/images/scene-gold-gala.jpg) | ![Party](docs/images/scene-party.jpg) |
+| **LED board** | **Gold gala** | **Party** |
+
+### Natal e passagem de ano
+| | | |
+|:-:|:-:|:-:|
+| ![Christmas](docs/images/scene-christmas.jpg) | ![Candy cane](docs/images/scene-candy-cane.jpg) | ![Snowy night](docs/images/scene-snowy-night.jpg) |
+| **Christmas** | **Candy cane** | **Snowy night** |
+| ![New Year](docs/images/scene-new-year.jpg) | ![Champagne](docs/images/scene-champagne.jpg) | ![Disco](docs/images/scene-disco.jpg) |
+| **New Year** | **Champagne** | **Disco** |
+
+### Corporate
+| | | |
+|:-:|:-:|:-:|
+| ![Keynote](docs/images/scene-keynote.jpg) | ![Progress ring](docs/images/scene-progress-ring.jpg) | ![Tech launch](docs/images/scene-tech-launch.jpg) |
+| **Keynote** | **Progress ring** | **Tech launch** |
+| ![Gradient flow](docs/images/scene-gradient-flow.jpg) | ![Clean light](docs/images/scene-clean-light.jpg) | ![Geometric](docs/images/scene-geometric.jpg) |
+| **Gradient flow** | **Clean light** | **Geometric** |
+
+### Momento zero e transições
+| | | |
+|:-:|:-:|:-:|
+| ![New Year — fogo de artifício](docs/images/zero-new-year.jpg) | ![Christmas — confettis](docs/images/zero-christmas.jpg) | ![Neon — explosão de luz](docs/images/zero-neon.jpg) |
+| **New Year — fogo de artifício** | **Christmas — confettis** | **Neon — explosão de luz** |
+| ![Clean light — BEM-VINDOS](docs/images/zero-clean-light.jpg) | ![Split-flap a virar os cartões](docs/images/split-flap-flip.jpg) |
+| **Clean light — BEM-VINDOS** | **Split-flap a virar os cartões** |
 
 ## Modos
 
